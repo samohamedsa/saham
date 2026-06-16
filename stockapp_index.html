@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>منصة الأسهم الأمريكية</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --bg2: #111827;
+    --bg3: #1a2235;
+    --border: rgba(255,255,255,0.07);
+    --text: #e8edf5;
+    --muted: #6b7a99;
+    --green: #22c55e;
+    --green-bg: rgba(34,197,94,0.1);
+    --red: #ef4444;
+    --red-bg: rgba(239,68,68,0.1);
+    --amber: #f59e0b;
+    --amber-bg: rgba(245,158,11,0.1);
+    --blue: #3b82f6;
+    --blue-bg: rgba(59,130,246,0.1);
+    --accent: #6366f1;
+    --font: 'IBM Plex Sans Arabic', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; min-height: 100vh; }
+
+  /* TOP BAR */
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 0 1.5rem; height: 52px; background: var(--bg2); border-bottom: 1px solid var(--border); }
+  .logo { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; color: var(--text); }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .market-badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+  .open { background: var(--green-bg); color: var(--green); }
+  .closed { background: var(--red-bg); color: var(--red); }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .last-update { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+  .refresh-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; font-family: var(--font); transition: all 0.2s; }
+  .refresh-btn:hover { border-color: var(--accent); color: var(--text); }
+
+  /* INDICES BAR */
+  .indices-bar { display: flex; gap: 0; border-bottom: 1px solid var(--border); background: var(--bg2); overflow-x: auto; }
+  .index-item { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-right: 1px solid var(--border); white-space: nowrap; }
+  .index-label { font-size: 11px; color: var(--muted); }
+  .index-val { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .index-chg { font-size: 11px; font-weight: 500; font-family: var(--mono); }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+  .flat { color: var(--muted); }
+
+  /* MAIN LAYOUT */
+  .main { display: grid; grid-template-columns: 320px 1fr 280px; height: calc(100vh - 103px); overflow: hidden; }
+
+  /* LEFT: WATCHLIST */
+  .watchlist-panel { border-left: 1px solid var(--border); overflow-y: auto; }
+  .panel-header { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: var(--bg2); z-index: 10; }
+  .panel-title { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+  .add-btn { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 5px; cursor: pointer; font-size: 11px; font-family: var(--font); transition: all 0.2s; }
+  .add-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  .stock-item { padding: 12px 16px; border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s; display: flex; flex-direction: column; gap: 6px; }
+  .stock-item:hover { background: var(--bg3); }
+  .stock-item.active { background: var(--bg3); border-right: 2px solid var(--accent); }
+  .stock-row1 { display: flex; align-items: center; justify-content: space-between; }
+  .stock-ticker { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--text); }
+  .stock-price { font-family: var(--mono); font-size: 13px; font-weight: 500; }
+  .stock-row2 { display: flex; align-items: center; justify-content: space-between; }
+  .stock-name { font-size: 11px; color: var(--muted); }
+  .stock-chg-pct { font-family: var(--mono); font-size: 11px; font-weight: 500; }
+  .signal-pill { font-size: 10px; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+  .sig-buy { background: var(--green-bg); color: var(--green); }
+  .sig-watch { background: var(--amber-bg); color: var(--amber); }
+  .sig-hold { background: var(--blue-bg); color: var(--blue); }
+  .sig-avoid { background: var(--red-bg); color: var(--red); }
+
+  .section-divider { padding: 8px 16px; font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; background: rgba(255,255,255,0.02); border-bottom: 1px solid var(--border); }
+
+  /* CENTER: CHART */
+  .chart-panel { overflow-y: auto; border-left: 1px solid var(--border); }
+  .chart-header { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+  .chart-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; }
+  .chart-name { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .chart-price { font-family: var(--mono); font-size: 28px; font-weight: 500; }
+  .chart-change { font-family: var(--mono); font-size: 13px; margin-top: 4px; }
+  .period-tabs { display: flex; gap: 4px; }
+  .ptab { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 5px; cursor: pointer; font-size: 11px; font-family: var(--font); transition: all 0.2s; }
+  .ptab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chart-wrap { padding: 16px 20px; }
+  .chart-container { position: relative; width: 100%; height: 260px; }
+
+  /* INDICATORS */
+  .indicators-wrap { padding: 16px 20px; border-top: 1px solid var(--border); }
+  .section-label { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 12px; }
+  .ind-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ind-card { background: var(--bg3); border-radius: 8px; padding: 10px 12px; border: 1px solid var(--border); }
+  .ind-name { font-size: 10px; color: var(--muted); margin-bottom: 6px; }
+  .ind-val { font-family: var(--mono); font-size: 14px; font-weight: 500; margin-bottom: 3px; }
+  .ind-sig { font-size: 10px; font-weight: 500; }
+
+  /* NEWS */
+  .news-wrap { padding: 16px 20px; border-top: 1px solid var(--border); }
+  .news-item { padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .news-item:last-child { border-bottom: none; }
+  .news-headline { font-size: 12px; color: var(--text); line-height: 1.5; margin-bottom: 4px; }
+  .news-meta { font-size: 10px; color: var(--muted); }
+  .news-source { color: var(--blue); }
+
+  /* RIGHT: ANALYSIS */
+  .analysis-panel { overflow-y: auto; }
+  .analysis-content { padding: 16px; }
+  .overall-box { border-radius: 10px; padding: 16px; text-align: center; margin-bottom: 16px; border: 1px solid; }
+  .overall-label { font-size: 11px; margin-bottom: 6px; }
+  .overall-sig { font-size: 22px; font-weight: 600; }
+  .overall-sub { font-size: 11px; margin-top: 4px; }
+
+  .strength-label { font-size: 11px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+  .strength-track { height: 5px; background: var(--bg3); border-radius: 3px; margin-bottom: 14px; overflow: hidden; }
+  .strength-fill { height: 100%; border-radius: 3px; transition: width 0.6s; }
+
+  .targets-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .target-box { background: var(--bg3); border-radius: 8px; padding: 10px; text-align: center; border: 1px solid var(--border); }
+  .target-lbl { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .target-val { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+  .target-full { background: var(--bg3); border-radius: 8px; padding: 10px; text-align: center; border: 1px solid var(--border); margin-bottom: 14px; }
+
+  .summary-text { font-size: 12px; color: var(--muted); line-height: 1.7; margin-bottom: 14px; }
+
+  .ai-deep-btn { width: 100%; padding: 10px; background: var(--accent); border: none; color: #fff; border-radius: 8px; cursor: pointer; font-family: var(--font); font-size: 13px; font-weight: 500; transition: opacity 0.2s; }
+  .ai-deep-btn:hover { opacity: 0.85; }
+
+  .screener-section { padding: 16px; border-top: 1px solid var(--border); }
+  .screener-title { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 10px; }
+  .screener-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .screener-item:last-child { border-bottom: none; }
+  .sc-ticker { font-family: var(--mono); font-size: 12px; font-weight: 500; }
+  .sc-reason { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .sc-badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 600; }
+
+  /* LOADER */
+  .loader { display: flex; align-items: center; justify-content: center; height: 200px; gap: 8px; color: var(--muted); font-size: 13px; }
+  .spin { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* EMPTY */
+  .empty-state { display: flex; align-items: center; justify-content: center; flex-direction: column; height: 300px; gap: 8px; color: var(--muted); font-size: 13px; }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  @media (max-width: 768px) {
+    .main { grid-template-columns: 1fr; grid-template-rows: auto; height: auto; }
+    .chart-panel, .analysis-panel { display: none; }
+    .mobile-detail { display: block; }
+    .ind-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    منصة الأسهم الأمريكية
+  </div>
+  <div class="topbar-right">
+    <span class="last-update" id="lastUpdate">جاري التحميل...</span>
+    <span class="market-badge" id="marketBadge">—</span>
+    <button class="refresh-btn" onclick="loadAll()">↻ تحديث</button>
+  </div>
+</div>
+
+<div class="indices-bar" id="indicesBar">
+  <div class="loader"><div class="spin"></div> جاري تحميل المؤشرات...</div>
+</div>
+
+<div class="main">
+  <!-- WATCHLIST -->
+  <div class="watchlist-panel">
+    <div class="panel-header">
+      <span class="panel-title">قائمة المراقبة</span>
+    </div>
+    <div class="section-divider">🔥 توصيات الصعود</div>
+    <div id="buyList"></div>
+    <div class="section-divider">👁 مراقبة</div>
+    <div id="watchList"></div>
+  </div>
+
+  <!-- CHART -->
+  <div class="chart-panel" id="chartPanel">
+    <div class="empty-state">
+      <div style="font-size:32px;">📈</div>
+      <div>اختر سهماً لعرض التفاصيل</div>
+    </div>
+  </div>
+
+  <!-- ANALYSIS -->
+  <div class="analysis-panel" id="analysisPanel">
+    <div class="panel-header">
+      <span class="panel-title">التحليل الفني</span>
+    </div>
+    <div style="padding:40px 16px; text-align:center; color:var(--muted); font-size:12px;">اختر سهماً لعرض التحليل</div>
+
+    <div class="screener-section">
+      <div class="screener-title">🤖 أقوى فرص اليوم</div>
+      <div id="screenerList"><div class="loader"><div class="spin"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_KEY = 'd8ogbu1r01qrbffliuf0d8ogbu1r01qrbffliufg';
+const BASE = 'https://finnhub.io/api/v1';
+
+// الأسهم المراقبة
+const WATCHLIST = [
+  { ticker:'NVDA', name:'Nvidia' },
+  { ticker:'AAPL', name:'Apple' },
+  { ticker:'MSFT', name:'Microsoft' },
+  { ticker:'TSLA', name:'Tesla' },
+  { ticker:'META', name:'Meta' },
+  { ticker:'AMZN', name:'Amazon' },
+  { ticker:'GOOGL', name:'Alphabet' },
+  { ticker:'AMD',  name:'AMD' },
+  { ticker:'NFLX', name:'Netflix' },
+  { ticker:'PLTR', name:'Palantir' },
+];
+
+const INDICES = [
+  { symbol:'SPY',  label:'S&P 500' },
+  { symbol:'QQQ',  label:'Nasdaq' },
+  { symbol:'DIA',  label:'Dow Jones' },
+  { symbol:'VIX',  label:'VIX' },
+];
+
+let stockData = {};
+let selectedTicker = null;
+let priceChart = null;
+
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  return r.json();
+}
+
+function isMarketOpen() {
+  const now = new Date();
+  const et = new Date(now.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+  const d = et.getDay(), h = et.getHours(), m = et.getMinutes(), mins = h*60+m;
+  return d>=1 && d<=5 && mins>=570 && mins<960;
+}
+
+function fmtNum(n, dec=2) { return n != null && !isNaN(n) ? Number(n).toFixed(dec) : '—'; }
+function fmtK(n) { if(n>1e9) return (n/1e9).toFixed(2)+'B'; if(n>1e6) return (n/1e6).toFixed(1)+'M'; return n; }
+
+// حساب RSI
+function calcRSI(closes, period=14) {
+  if(closes.length < period+1) return null;
+  let gains=0, losses=0;
+  for(let i=closes.length-period; i<closes.length; i++){
+    const d = closes[i]-closes[i-1];
+    if(d>0) gains+=d; else losses+=Math.abs(d);
+  }
+  const rs = (gains/period) / (losses/period || 0.001);
+  return 100 - 100/(1+rs);
+}
+
+// حساب SMA
+function calcSMA(closes, period) {
+  if(closes.length < period) return null;
+  return closes.slice(-period).reduce((a,b)=>a+b,0) / period;
+}
+
+// تحليل السهم
+function analyzeTicker(ticker, closes, currentPrice) {
+  const rsi = calcRSI(closes);
+  const ma20 = calcSMA(closes, 20);
+  const ma50 = calcSMA(closes, 50);
+  const ma200 = calcSMA(closes, 200);
+
+  // MACD بسيط (12-26)
+  const ema12 = calcSMA(closes, 12);
+  const ema26 = calcSMA(closes, 26);
+  const macd = ema12 && ema26 ? ema12 - ema26 : null;
+
+  let score = 0;
+  let reasons = [];
+
+  if(rsi && rsi < 40) { score += 2; reasons.push('RSI في منطقة الشراء الزائد'); }
+  else if(rsi && rsi > 60 && rsi < 75) { score += 1; reasons.push('RSI إيجابي'); }
+  else if(rsi && rsi > 75) { score -= 1; reasons.push('RSI مشبع بالشراء'); }
+
+  if(ma20 && currentPrice > ma20) { score += 1; reasons.push('فوق MA20'); }
+  if(ma50 && currentPrice > ma50) { score += 1; reasons.push('فوق MA50'); }
+  if(ma200 && currentPrice > ma200) { score += 1; reasons.push('اتجاه طويل صاعد'); }
+  if(macd && macd > 0) { score += 1; reasons.push('MACD إيجابي'); }
+
+  // golden cross
+  if(ma50 && ma200 && ma50 > ma200) { score += 1; reasons.push('Golden Cross نشط'); }
+
+  let signal, signalClass;
+  if(score >= 5) { signal = 'شراء قوي'; signalClass = 'sig-buy'; }
+  else if(score >= 3) { signal = 'شراء'; signalClass = 'sig-buy'; }
+  else if(score >= 1) { signal = 'مراقبة'; signalClass = 'sig-watch'; }
+  else { signal = 'تجنب'; signalClass = 'sig-avoid'; }
+
+  const strength = Math.min(Math.max(score*14, 10), 95);
+  const entry = ma20 ? Math.min(currentPrice, ma20*1.01) : currentPrice*0.98;
+  const stop = ma50 ? Math.min(entry*0.96, ma50*0.98) : entry*0.95;
+  const target = currentPrice * (1 + (score * 0.025));
+
+  return { rsi, ma20, ma50, ma200, macd, signal, signalClass, strength, score, reasons, entry, stop, target };
+}
+
+// تحميل بيانات سهم
+async function loadStockData(ticker) {
+  try {
+    const [quote, candles] = await Promise.all([
+      fetchJSON(`${BASE}/quote?symbol=${ticker}&token=${API_KEY}`),
+      fetchJSON(`${BASE}/stock/candle?symbol=${ticker}&resolution=D&count=220&token=${API_KEY}`)
+    ]);
+
+    const closes = candles.c || [];
+    const analysis = closes.length > 20 ? analyzeTicker(ticker, closes, quote.c) : null;
+
+    stockData[ticker] = { quote, candles, analysis };
+    return { quote, candles, analysis };
+  } catch(e) {
+    return null;
+  }
+}
+
+// تحميل المؤشرات
+async function loadIndices() {
+  const bar = document.getElementById('indicesBar');
+  const results = await Promise.all(INDICES.map(idx =>
+    fetchJSON(`${BASE}/quote?symbol=${idx.symbol}&token=${API_KEY}`)
+      .then(q => ({ ...idx, q }))
+  ));
+
+  bar.innerHTML = results.map(({ label, q }) => {
+    if(!q || !q.c) return '';
+    const chg = q.c - q.pc;
+    const pct = (chg/q.pc*100);
+    const cls = pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat';
+    return `<div class="index-item">
+      <span class="index-label">${label}</span>
+      <span class="index-val">${fmtNum(q.c, 2)}</span>
+      <span class="index-chg ${cls}">${pct>=0?'+':''}${fmtNum(pct,2)}%</span>
+    </div>`;
+  }).join('');
+}
+
+// رسم الشارت
+function drawChart(candles, ticker, period) {
+  const now = Math.floor(Date.now()/1000);
+  const periods = { '5D': 86400*5, '1M': 86400*30, '3M': 86400*90, '6M': 86400*180, '1Y': 86400*365 };
+  const cutoff = now - (periods[period] || periods['1M']);
+
+  const ts = candles.t || [];
+  const cs = candles.c || [];
+  const filtered = ts.map((t,i) => ({ t, c: cs[i] })).filter(x => x.t >= cutoff);
+
+  if(!filtered.length) return;
+
+  const labels = filtered.map(x => {
+    const d = new Date(x.t*1000);
+    return d.toLocaleDateString('ar', { month: 'short', day: 'numeric' });
+  });
+  const data = filtered.map(x => x.c);
+  const isUp = data[data.length-1] >= data[0];
+  const color = isUp ? '#22c55e' : '#ef4444';
+
+  if(priceChart) priceChart.destroy();
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  priceChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data,
+        borderColor: color,
+        backgroundColor: isUp ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)',
+        borderWidth: 1.5,
+        pointRadius: 0,
+        fill: true,
+        tension: 0.2
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: {
+        callbacks: { label: ctx => '$' + fmtNum(ctx.raw) }
+      }},
+      scales: {
+        x: { display: true, ticks: { color: '#6b7a99', font: { size: 10 }, maxTicksLimit: 8, autoSkip: true }, grid: { color: 'rgba(255,255,255,0.04)' } },
+        y: { display: true, position: 'left', ticks: { color: '#6b7a99', font: { size: 10 }, callback: v => '$'+fmtNum(v) }, grid: { color: 'rgba(255,255,255,0.04)' } }
+      }
+    }
+  });
+}
+
+// عرض تفاصيل السهم
+async function selectStock(ticker) {
+  selectedTicker = ticker;
+  document.querySelectorAll('.stock-item').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll(`[data-ticker="${ticker}"]`).forEach(el => el.classList.add('active'));
+
+  const chartPanel = document.getElementById('chartPanel');
+  chartPanel.innerHTML = `<div class="loader"><div class="spin"></div> جاري تحميل بيانات ${ticker}...</div>`;
+
+  if(!stockData[ticker]) await loadStockData(ticker);
+  const { quote, candles, analysis } = stockData[ticker] || {};
+  if(!quote || !quote.c) { chartPanel.innerHTML = '<div class="empty-state">⚠️ تعذر تحميل البيانات</div>'; return; }
+
+  const chg = quote.c - quote.pc;
+  const pct = (chg / quote.pc * 100);
+  const chgCls = chg >= 0 ? 'up' : 'down';
+  const sign = chg >= 0 ? '+' : '';
+  const info = WATCHLIST.find(x => x.ticker === ticker) || { name: ticker };
+
+  chartPanel.innerHTML = `
+    <div class="chart-header">
+      <div class="chart-top">
+        <div>
+          <div class="chart-name">${info.name} · ${ticker}</div>
+          <div class="chart-price ${chgCls}">$${fmtNum(quote.c)}</div>
+          <div class="chart-change ${chgCls}">${sign}$${fmtNum(Math.abs(chg))} (${sign}${fmtNum(pct)}%)</div>
+        </div>
+        <div class="period-tabs">
+          ${['5D','1M','3M','6M','1Y'].map(p=>`<button class="ptab ${p==='1M'?'active':''}" onclick="changePeriod(this,'${p}','${ticker}')">${p}</button>`).join('')}
+        </div>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-container"><canvas id="mainChart" role="img" aria-label="رسم بياني لسعر ${ticker}"></canvas></div>
+    </div>
+    ${analysis ? `
+    <div class="indicators-wrap">
+      <div class="section-label">المؤشرات الفنية</div>
+      <div class="ind-grid">
+        <div class="ind-card">
+          <div class="ind-name">RSI (14)</div>
+          <div class="ind-val ${analysis.rsi > 70 ? 'down' : analysis.rsi < 35 ? 'up' : ''}">${analysis.rsi ? fmtNum(analysis.rsi,1) : '—'}</div>
+          <div class="ind-sig ${analysis.rsi > 70 ? 'down' : analysis.rsi < 35 ? 'up' : 'flat'}">${analysis.rsi > 70 ? 'مشبع شراءً' : analysis.rsi < 35 ? 'فرصة شراء' : 'محايد'}</div>
+        </div>
+        <div class="ind-card">
+          <div class="ind-name">MACD</div>
+          <div class="ind-val ${analysis.macd > 0 ? 'up' : 'down'}">${analysis.macd ? (analysis.macd>0?'+':'')+fmtNum(analysis.macd,2) : '—'}</div>
+          <div class="ind-sig ${analysis.macd > 0 ? 'up' : 'down'}">${analysis.macd > 0 ? 'صاعد' : 'هابط'}</div>
+        </div>
+        <div class="ind-card">
+          <div class="ind-name">MA 50</div>
+          <div class="ind-val">${analysis.ma50 ? '$'+fmtNum(analysis.ma50) : '—'}</div>
+          <div class="ind-sig ${quote.c > analysis.ma50 ? 'up' : 'down'}">${quote.c > (analysis.ma50||0) ? 'السعر فوقه' : 'السعر تحته'}</div>
+        </div>
+        <div class="ind-card">
+          <div class="ind-name">MA 200</div>
+          <div class="ind-val">${analysis.ma200 ? '$'+fmtNum(analysis.ma200) : '—'}</div>
+          <div class="ind-sig ${quote.c > analysis.ma200 ? 'up' : 'down'}">${quote.c > (analysis.ma200||0) ? 'اتجاه صاعد' : 'اتجاه هابط'}</div>
+        </div>
+      </div>
+    </div>` : ''}
+    <div class="news-wrap">
+      <div class="section-label">آخر الأخبار</div>
+      <div id="newsSection"><div class="loader"><div class="spin"></div></div></div>
+    </div>
+  `;
+
+  if(candles && candles.t) drawChart(candles, ticker, '1M');
+  updateAnalysisPanel(ticker, quote, analysis);
+  loadNews(ticker);
+}
+
+function changePeriod(btn, period, ticker) {
+  document.querySelectorAll('.ptab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if(stockData[ticker]?.candles) drawChart(stockData[ticker].candles, ticker, period);
+}
+
+async function loadNews(ticker) {
+  const today = new Date().toISOString().split('T')[0];
+  const from = new Date(Date.now()-7*86400000).toISOString().split('T')[0];
+  const news = await fetchJSON(`${BASE}/company-news?symbol=${ticker}&from=${from}&to=${today}&token=${API_KEY}`);
+  const el = document.getElementById('newsSection');
+  if(!news || !news.length) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:8px 0">لا توجد أخبار حديثة</div>'; return; }
+  el.innerHTML = news.slice(0,4).map(n => `
+    <div class="news-item">
+      <div class="news-headline"><a href="${n.url}" target="_blank" style="color:var(--text);text-decoration:none">${n.headline}</a></div>
+      <div class="news-meta"><span class="news-source">${n.source}</span> · ${new Date(n.datetime*1000).toLocaleDateString('ar')}</div>
+    </div>`).join('');
+}
+
+function updateAnalysisPanel(ticker, quote, analysis) {
+  const panel = document.getElementById('analysisPanel');
+  if(!analysis) return;
+
+  const sigColors = {
+    'شراء قوي': { bg: 'rgba(34,197,94,0.15)', border: '#22c55e', text: '#22c55e' },
+    'شراء':     { bg: 'rgba(34,197,94,0.1)',  border: '#22c55e', text: '#22c55e' },
+    'مراقبة':   { bg: 'rgba(245,158,11,0.1)', border: '#f59e0b', text: '#f59e0b' },
+    'تجنب':     { bg: 'rgba(239,68,68,0.1)',  border: '#ef4444', text: '#ef4444' },
+  };
+  const sc = sigColors[analysis.signal] || sigColors['مراقبة'];
+
+  panel.innerHTML = `
+    <div class="panel-header"><span class="panel-title">التحليل — ${ticker}</span></div>
+    <div class="analysis-content">
+      <div class="overall-box" style="background:${sc.bg}; border-color:${sc.border};">
+        <div class="overall-label" style="color:${sc.text};">الإشارة الكلية</div>
+        <div class="overall-sig" style="color:${sc.text};">${analysis.signal}</div>
+        <div class="overall-sub" style="color:${sc.text};">قوة ${analysis.strength}%</div>
+      </div>
+
+      <div class="strength-label"><span>قوة الإشارة</span><span>${analysis.strength}%</span></div>
+      <div class="strength-track"><div class="strength-fill" style="width:${analysis.strength}%; background:${sc.border};"></div></div>
+
+      <div class="targets-grid">
+        <div class="target-box"><div class="target-lbl">نقطة دخول</div><div class="target-val up">$${fmtNum(analysis.entry)}</div></div>
+        <div class="target-box"><div class="target-lbl">وقف الخسارة</div><div class="target-val down">$${fmtNum(analysis.stop)}</div></div>
+      </div>
+      <div class="target-full"><div class="target-lbl">الهدف السعري</div><div class="target-val up" style="font-size:18px;">$${fmtNum(analysis.target)}</div></div>
+
+      <div class="section-label">أسباب الإشارة</div>
+      <div class="summary-text">${analysis.reasons.map(r=>'• '+r).join('<br>')}</div>
+
+      <button class="ai-deep-btn" onclick="deepAnalysis('${ticker}')">🤖 تحليل أعمق بالذكاء الاصطناعي</button>
+    </div>
+
+    <div class="screener-section">
+      <div class="screener-title">🔥 أقوى فرص اليوم</div>
+      <div id="screenerList"><div class="loader"><div class="spin"></div></div></div>
+    </div>
+  `;
+
+  renderScreener();
+}
+
+function renderScreener() {
+  const el = document.getElementById('screenerList');
+  if(!el) return;
+  const buys = Object.entries(stockData)
+    .filter(([,d]) => d?.analysis?.score >= 3)
+    .sort((a,b) => b[1].analysis.score - a[1].analysis.score)
+    .slice(0,5);
+
+  if(!buys.length) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;">جاري تحليل الأسهم...</div>'; return; }
+  el.innerHTML = buys.map(([ticker, d]) => {
+    const pct = ((d.quote.c - d.quote.pc)/d.quote.pc*100);
+    return `<div class="screener-item" style="cursor:pointer" onclick="selectStock('${ticker}')">
+      <div>
+        <div class="sc-ticker">${ticker}</div>
+        <div class="sc-reason">${d.analysis.reasons[0] || ''}</div>
+      </div>
+      <div style="text-align:left">
+        <div class="sc-badge sig-buy">شراء</div>
+        <div style="font-size:10px;color:${pct>=0?'var(--green)':'var(--red)'};font-family:var(--mono);margin-top:3px">${pct>=0?'+':''}${fmtNum(pct)}%</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function deepAnalysis(ticker) {
+  const d = stockData[ticker];
+  const a = d?.analysis;
+  if(!a) return;
+  const msg = `حللي سهم ${ticker} بالتفصيل — السعر الحالي $${fmtNum(d.quote.c)}، RSI ${fmtNum(a.rsi,1)}، MACD ${fmtNum(a.macd,2)}، MA50 ${fmtNum(a.ma50)}، MA200 ${fmtNum(a.ma200)}. هل هو فرصة شراء الآن؟ وما هي المخاطر؟`;
+  if(window.parent && window.parent.postMessage) {
+    window.parent.postMessage({ type: 'sendPrompt', text: msg }, '*');
+  }
+}
+
+// تحميل قائمة الأسهم
+async function loadWatchlist() {
+  const buyEl = document.getElementById('buyList');
+  const watchEl = document.getElementById('watchList');
+  buyEl.innerHTML = watchEl.innerHTML = '<div class="loader"><div class="spin"></div></div>';
+
+  await Promise.all(WATCHLIST.map(s => loadStockData(s.ticker)));
+
+  const buys = [], watches = [];
+  WATCHLIST.forEach(({ ticker, name }) => {
+    const d = stockData[ticker];
+    if(!d?.quote?.c) return;
+    const a = d.analysis;
+    const q = d.quote;
+    const chg = q.c - q.pc;
+    const pct = (chg/q.pc*100);
+    const chgCls = chg >= 0 ? 'up' : 'down';
+    const sign = chg >= 0 ? '+' : '';
+    const sig = a?.signal || 'مراقبة';
+    const sigCls = a?.signalClass || 'sig-watch';
+    const html = `<div class="stock-item" data-ticker="${ticker}" onclick="selectStock('${ticker}')">
+      <div class="stock-row1">
+        <span class="stock-ticker">${ticker}</span>
+        <span class="stock-price ${chgCls}">$${fmtNum(q.c)}</span>
+      </div>
+      <div class="stock-row2">
+        <span class="stock-name">${name}</span>
+        <span class="stock-chg-pct ${chgCls}">${sign}${fmtNum(pct)}%</span>
+      </div>
+      <div style="display:flex;justify-content:flex-end"><span class="signal-pill ${sigCls}">${sig}</span></div>
+    </div>`;
+    if(a?.score >= 3) buys.push({ score: a.score, html });
+    else watches.push({ score: a?.score||0, html });
+  });
+
+  buys.sort((a,b) => b.score - a.score);
+  buyEl.innerHTML = buys.length ? buys.map(x=>x.html).join('') : '<div style="padding:12px 16px;color:var(--muted);font-size:12px;">لا توجد توصيات شراء حالياً</div>';
+  watchEl.innerHTML = watches.map(x=>x.html).join('');
+}
+
+async function loadAll() {
+  const open = isMarketOpen();
+  document.getElementById('marketBadge').textContent = open ? 'السوق مفتوح' : 'السوق مغلق';
+  document.getElementById('marketBadge').className = 'market-badge ' + (open ? 'open' : 'closed');
+  document.getElementById('lastUpdate').textContent = 'آخر تحديث: ' + new Date().toLocaleTimeString('ar');
+
+  await Promise.all([loadIndices(), loadWatchlist()]);
+  renderScreener();
+}
+
+loadAll();
+// تحديث تلقائي كل دقيقتين
+setInterval(loadAll, 120000);
+</script>
+</body>
+</html>
